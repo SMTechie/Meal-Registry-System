@@ -2,10 +2,10 @@ import { Role, ScanStatus } from "@prisma/client";
 import { AppIcon } from "@/components/app-icon";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label, Select } from "@/components/ui/form";
+import { Input, Label, Select } from "@/components/ui/form";
 import { requireRole } from "@/lib/auth";
 import { buildReportFilters, getReportsData } from "@/lib/reports";
-import { displayName, formatDateTime } from "@/lib/utils";
+import { displayName, formatDateTime, todayDateValue } from "@/lib/utils";
 import { AssistantReportList } from "./assistant-report-list";
 
 type ReportsSearchParams = Promise<{
@@ -13,6 +13,7 @@ type ReportsSearchParams = Promise<{
   assistant?: string | string[];
   category?: string | string[];
   status?: string | string[];
+  date?: string | string[];
 }>;
 
 export default async function ReportsPage({ searchParams }: { searchParams: ReportsSearchParams }) {
@@ -20,7 +21,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Repo
   const params = await searchParams;
   const filters = buildReportFilters(params);
   const { scans, assistants, categories, totals, assistantRows, mealRows, staffRows, denialReasons } = await getReportsData(filters);
-  const { range, assistantId, categoryId, status } = filters;
+  const { range, assistantId, categoryId, status, reportDate } = filters;
 
   return (
     <div className="space-y-6">
@@ -37,7 +38,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Repo
           <CardTitle>Filters</CardTitle>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-4 md:grid-cols-4">
+          <form className="grid gap-4 md:grid-cols-5">
             <div className="space-y-2">
               <Label htmlFor="report-range">Range</Label>
               <Select id="report-range" name="range" defaultValue={range}>
@@ -46,6 +47,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Repo
                 <option value="30d">Last 30 days</option>
                 <option value="all">All time</option>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="report-date">Specific date</Label>
+              <Input id="report-date" name="date" type="date" defaultValue={reportDate} max={todayDateValue()} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="report-assistant">Assistant</Label>
@@ -77,12 +82,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Repo
                 <option value="DENIED">Denied only</option>
               </Select>
             </div>
-            <div className="md:col-span-4 flex flex-wrap gap-3">
+            <div className="md:col-span-5 flex flex-wrap gap-3">
               <button className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90">
                 Apply filters
               </button>
               <a
-                href={`/api/reports/export?range=${encodeURIComponent(range)}&assistant=${encodeURIComponent(assistantId)}&category=${encodeURIComponent(categoryId)}&status=${encodeURIComponent(status)}`}
+                href={`/api/reports/export?range=${encodeURIComponent(range)}&date=${encodeURIComponent(reportDate)}&assistant=${encodeURIComponent(assistantId)}&category=${encodeURIComponent(categoryId)}&status=${encodeURIComponent(status)}`}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-md border px-4 text-sm font-semibold hover:bg-muted"
               >
                 <AppIcon icon="solar:download-minimalistic-bold-duotone" className="size-4" />
@@ -92,6 +97,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Repo
                 Reset
               </a>
             </div>
+            <p className="md:col-span-5 text-sm text-muted-foreground">Choose a specific date to export one previous day. When a date is selected, it overrides the range.</p>
           </form>
         </CardContent>
       </Card>

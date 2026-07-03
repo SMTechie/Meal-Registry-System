@@ -11,6 +11,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const filters = buildReportFilters({
     range: searchParams.get("range") ?? undefined,
+    date: searchParams.get("date") ?? undefined,
     assistant: searchParams.get("assistant") ?? undefined,
     category: searchParams.get("category") ?? undefined,
     status: searchParams.get("status") ?? undefined
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
   const coverRows = [
     { Field: "School / Site", Value: organization?.name || "Meal Registry System" },
     { Field: "Report type", Value: "Department Daily Claim Workbook" },
-    { Field: "Reporting range", Value: reportRangeLabel(filters.range) },
+    { Field: "Reporting range", Value: reportRangeLabel(filters.range, filters.reportDate) },
     { Field: "Reporting period start", Value: periodStart },
     { Field: "Reporting period end", Value: periodEnd },
     { Field: "Assistant filter", Value: selectedAssistant ? assistantLabel(selectedAssistant) : "All assistants" },
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
   ];
 
   const overviewRows = [
-    { Metric: "Range", Value: reportRangeLabel(filters.range) },
+    { Metric: "Range", Value: reportRangeLabel(filters.range, filters.reportDate) },
     { Metric: "Assistant filter", Value: selectedAssistant ? assistantLabel(selectedAssistant) : "All assistants" },
     { Metric: "Meal filter", Value: selectedCategory ? selectedCategory.name : "All meals" },
     { Metric: "Status filter", Value: filters.status || "All results" },
@@ -318,7 +319,8 @@ export async function GET(request: Request) {
   );
 
   const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
-  const filename = `department-daily-claim-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const filenameDate = filters.reportDate || new Date().toISOString().slice(0, 10);
+  const filename = `department-daily-claim-${filenameDate}.xlsx`;
 
   return new Response(buffer, {
     headers: {

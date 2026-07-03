@@ -51,6 +51,11 @@ export function todayStart() {
   return new Date(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T00:00:00+02:00`);
 }
 
+export function todayDateValue() {
+  const { year, month, day } = zonedParts();
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-ZA", {
     timeZone: SOUTH_AFRICA_TIME_ZONE,

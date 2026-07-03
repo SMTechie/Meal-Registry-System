@@ -21,11 +21,18 @@ export function rangeStart(range: string) {
   return today;
 }
 
+export function parseReportDate(value?: string) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}T00:00:00+02:00`);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
 export type ReportsFilters = {
   range: string;
   assistantId: string;
   categoryId: string;
   status: string;
+  reportDate: string;
 };
 
 export function buildReportFilters(params: {
@@ -33,21 +40,30 @@ export function buildReportFilters(params: {
   assistant?: string | string[];
   category?: string | string[];
   status?: string | string[];
+  date?: string | string[];
 }): ReportsFilters {
+  const reportDate = firstReportValue(params.date) ?? "";
   return {
     range: firstReportValue(params.range) ?? "today",
     assistantId: firstReportValue(params.assistant) ?? "",
     categoryId: firstReportValue(params.category) ?? "",
-    status: firstReportValue(params.status) ?? ""
+    status: firstReportValue(params.status) ?? "",
+    reportDate: parseReportDate(reportDate) ? reportDate : ""
   };
 }
 
 export async function getReportsData(filters: ReportsFilters) {
   const statusFilter =
     filters.status === "ACCEPTED" ? ScanStatus.ACCEPTED : filters.status === "DENIED" ? ScanStatus.DENIED : undefined;
+  const selectedDateStart = parseReportDate(filters.reportDate);
+  const selectedDateEnd = selectedDateStart ? new Date(selectedDateStart.getTime() + 24 * 60 * 60 * 1000) : undefined;
 
   const where = {
-    ...(filters.range !== "all" ? { scanDate: { gte: rangeStart(filters.range) } } : {}),
+    ...(selectedDateStart
+      ? { scanDate: { gte: selectedDateStart, lt: selectedDateEnd } }
+      : filters.range !== "all"
+        ? { scanDate: { gte: rangeStart(filters.range) } }
+        : {}),
     ...(filters.assistantId ? { userId: filters.assistantId } : {}),
     ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
     ...(statusFilter ? { status: statusFilter } : {})
@@ -148,7 +164,8 @@ export async function getReportsData(filters: ReportsFilters) {
   };
 }
 
-export function reportRangeLabel(range: string) {
+export function reportRangeLabel(range: string, reportDate?: string) {
+  if (reportDate) return `Selected date (${reportDate})`;
   if (range === "7d") return "Last 7 days";
   if (range === "30d") return "Last 30 days";
   if (range === "all") return "All time";
