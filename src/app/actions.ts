@@ -1,6 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { Prisma, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -255,7 +256,7 @@ async function importAssistantsFromFormData(formData: FormData) {
   }
 
   const uniqueAssistants = Array.from(new Map(assistants.map((assistant) => [assistant.persalNumber, assistant])).values());
-  const defaultPasswordHash = await bcrypt.hash("ChangeMe123!", 12);
+  // New imports require individual password provisioning by an administrator.
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -304,7 +305,7 @@ async function importAssistantsFromFormData(formData: FormData) {
           await tx.user.create({
             data: {
               ...data,
-              passwordHash: defaultPasswordHash
+              passwordHash: await bcrypt.hash(randomBytes(32).toString('base64url'), 12)
             }
           });
         }

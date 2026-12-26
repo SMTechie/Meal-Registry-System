@@ -5,6 +5,18 @@ import bcrypt from "bcryptjs";
 import { Role, type User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
+const loginAttempts = new Map<string, { count: number; expires: number }>();
+function allowLogin(key: string, max: number, windowMs: number) {
+  const now = Date.now();
+  if (loginAttempts.size > 1000) for (const [k, v] of loginAttempts) if (v.expires <= now) loginAttempts.delete(k);
+  let entry = loginAttempts.get(key);
+  if (!entry || entry.expires <= now) {
+    entry = { count: 0, expires: now + windowMs };
+    loginAttempts.set(key, entry);
+  }
+  return ++entry.count <= max;
+}
+
 export const SESSION_COOKIE = "meal_registry_session";
 
 function hashToken(token: string) {
@@ -12,11 +24,12 @@ function hashToken(token: string) {
 }
 
 export async function signIn(username: string, password: string) {
+  if (!allowLogin('global',200,60_000) || !allowLogin('account:'+username.trim().toLowerCase(),10,15*60_000)) return { ok: false, message: 'Too many attempts. Try again later.' };
   const user = await prisma.user.findFirst({
     where: { OR: [{ username }, { email: username }], isActive: true }
   });
 
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+  if (password === "ChangeMe123!" || !user || !(await bcrypt.compare(password, user.passwordHash))) {
     return { ok: false, message: "Invalid username or password." };
   }
 
